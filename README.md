@@ -2,7 +2,7 @@
 
 一个可以离线观看和互动的三维圣诞故事。播放主片，跟随雪兔找到松果，看冷杉长成、亮灯和收下礼物。也可以直接从树下开始，拆开三只礼盒，完成三个互动后查看归家尾声。
 
-[在线体验](https://double-cloth.github.io/Christmas/) · [已发布版本](https://github.com/Double-Cloth/Christmas/releases) · [操作指南](docs/查看指南.md) · [配置手册](docs/README.md)
+[在线体验](https://double-cloth-studio.github.io/Christmas/) · [已发布版本](https://github.com/double-cloth-studio/Christmas/releases) · [操作指南](docs/查看指南.md) · [配置手册](docs/README.md)
 
 ![三维雪夜中的圣诞树、伙伴与三只礼盒](src/stills/tree.webp)
 
@@ -10,13 +10,13 @@
 
 | 版本 | 本地构建产物 | 运行条件 |
 | --- | --- | --- |
-| [Windows 分享版](https://github.com/Double-Cloth/Christmas/releases/latest/download/starfall-noel-windows-x64.exe) | `release/星落圣诞夜.exe` | Windows 10/11 x64，系统自带 `tar.exe`，已安装现代浏览器 |
-| [Windows 完整版](https://github.com/Double-Cloth/Christmas/releases/latest/download/starfall-noel-windows-x64-full.exe) | `release/星落圣诞夜-完整版.exe` | Windows x64，随包提供 Electron 运行时 |
-| [离线网页](https://github.com/Double-Cloth/Christmas/releases/latest/download/starfall-noel-offline.zip) | `release/星落圣诞夜-离线网页.zip` | 解压完整目录后用现代浏览器打开 `index.html`，也可部署到静态服务器 |
+| [Windows 分享版](https://github.com/double-cloth-studio/Christmas/releases/latest/download/starfall-noel-windows-x64.exe) | `release/星落圣诞夜.exe` | Windows 10/11 x64，系统自带 `tar.exe`，已安装现代浏览器 |
+| [Windows 完整版](https://github.com/double-cloth-studio/Christmas/releases/latest/download/starfall-noel-windows-x64-full.exe) | `release/星落圣诞夜-完整版.exe` | Windows x64，随包提供 Electron 运行时 |
+| [离线网页](https://github.com/double-cloth-studio/Christmas/releases/latest/download/starfall-noel-offline.zip) | `release/星落圣诞夜-离线网页.zip` | 解压完整目录后用现代浏览器打开 `index.html`，也可部署到静态服务器 |
 
 **日常分享优先选分享版。** 只需发送一个约 9.3 MB 的 EXE，收件人无需安装 .NET、VC++ 运行库或 Node.js。分享版优先用 Edge 或 Chrome 的独立窗口播放，正常退出后清理临时文件。找不到这两个浏览器时尝试用默认浏览器打开，在这种情况下会保留临时网页，方便继续播放。
 
-设备缺少浏览器或系统解压工具时请选择完整版。两个 EXE 均未签名，请通过同一版本的 [SHA256SUMS.txt](https://github.com/Double-Cloth/Christmas/releases/latest/download/SHA256SUMS.txt) 核对下载文件。
+设备缺少浏览器或系统解压工具时请选择完整版。两个 EXE 均未签名，请通过同一版本的 [SHA256SUMS.txt](https://github.com/double-cloth-studio/Christmas/releases/latest/download/SHA256SUMS.txt) 核对下载文件。
 
 完整三维体验需要 WebGL 2。图形设备初始化失败时自动打开离线图册，保留分镜播放、声音、祝福与三盒选礼。图册以静帧展示礼物，不提供自由运镜和三维机关操作。
 
