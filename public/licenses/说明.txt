@@ -5,7 +5,7 @@
 分享版使用设备上的浏览器。完整版内置 Electron，许可见 electron.txt，Chromium 第三方许可随运行时一起解压。
 
 随附字体为下列字体的中文子集，使用 SIL Open Font License 1.1，完整许可见 OFL.txt。
-三组新字库分别将原稿用字、补充用字提取为 WOFF2，改用独立字族名。
+回信、祝福字幕和操作提示使用独立的字族名，基础字库与补充字库均为 WOFF2 格式。
 
 回信与相纸 · SnowInk / SnowInkText
 猫啃硬笔楷书简体 0.20 https://github.com/maoken-fonts/MaokenYingBiKaiShuJ

@@ -2,7 +2,7 @@
 
 一个可以离线观看和互动的三维圣诞故事。播放主片，跟随雪兔找到松果，看冷杉长成、亮灯和收下礼物。也可以直接从树下开始，拆开三只礼盒，完成三个互动后查看归家尾声。
 
-[在线体验](https://double-cloth-studio.github.io/Christmas/) · [已发布版本](https://github.com/double-cloth-studio/Christmas/releases) · [操作指南](docs/查看指南.md) · [配置手册](docs/README.md)
+[在线体验](https://double-cloth-studio.github.io/Christmas/) · [已发布版本](https://github.com/double-cloth-studio/Christmas/releases) · [操作指南](docs/查看指南.md) · [配置手册](docs/README.md) · [构建与发布](docs/自动发布.md)
 
 ![三维雪夜中的圣诞树、伙伴与三只礼盒](src/stills/tree.webp)
 
@@ -20,6 +20,14 @@
 
 完整三维体验需要 WebGL 2。图形设备初始化失败时自动打开离线图册，保留分镜播放、声音、祝福与三盒选礼。图册以静帧展示礼物，不提供自由运镜和三维机关操作。
 
+## 播放与互动
+
+- **看故事**　点击左下角的“播放圣诞动画”。播放中可以暂停、拖动进度条、从头播放或跳过。
+- **探索树下**　拖动画面环绕，滚轮或双指缩放。点击树顶金星许愿，寻找藏着小屋的纪念球，或轻触伙伴和雪花祝福球。
+- **完成三份礼物**　等礼盒展开，按提示操作。主要动作完成后再收盒。三件礼物都完成后，尾声会按完成顺序展示三枚徽记，每轮只播放一次。
+
+首次播放、播放条上的“从头播放”和跳过主片都会保留本轮礼物进度。主片结束或跳过后，选择“再看一次”会开启新一轮。刷新页面或关闭窗口不会保存进度。键盘操作和常见问题见[操作指南](docs/查看指南.md)。
+
 ## 从源码启动
 
 使用 Node.js 26.13.0 和 npm，与仓库的自动检查环境保持一致。第一次安装依赖和构建完整版时可能需要联网。
@@ -34,6 +42,8 @@ npm run dev
 ## 设置礼物与祝福
 
 修改 [src/settings.js](src/settings.js) 中的 `settings` 对象。保存后在开发页预览，确认后重新打包，已有 EXE 和 ZIP 不会自动更新。
+
+**分享前请检查回信和署名。** 即使某件礼物没有被抽中，对应文字仍会包含在网页资源中。含私人内容的版本请在本地构建，避免推送至公开仓库。
 
 ### giftSelection
 
@@ -117,8 +127,25 @@ giftSelection: { pool: null, fixed: { green: 'train', ivory: 'musicBox', red: 'l
 
 网页可在地址末尾添加 `#album`。如果播放时显卡重置，程序会暂停等待恢复，长时间未恢复时可以选择重新进入图册。
 
+也可以[直接打开在线图册](https://double-cloth-studio.github.io/Christmas/#album)。图册中点选三个盒位即可查看礼物与祝福，全部打开并返回后显示归家画面。
+
+## 开发复核
+
+开发服务器支持在本地地址后添加 `?review` 进入定帧模式。以下命令在浏览器控制台中使用，仅开发环境提供该接口。
+
+```js
+// 主片中点、相机显影和归家尾声
+review.shot({ story: 40, hud: true })
+review.shot({ slot: 'green', gift: 'camera', action: 'shutter', elapsed: 4.8 })
+review.shot({ ending: 8.6, order: ['red', 'green', 'ivory'] })
+```
+
+`story`、`wish`、`show` 和 `elapsed` 使用原片秒，`ending` 使用实际秒。默认主片的第 56 秒对应 `story: 40`。`review.map`、`review.giftSeed` 和 `review.treeSeed` 分别返回当前盒位、礼物种子与树木种子。
+
+普通开发页中，`inspection.quality` 显示当前画质（高画质 `1`，低画质 `0.5`），`inspection.film.renderer.info.render` 提供渲染统计。显卡恢复与画质切换的自动测试可用 `node --test tests/recovery.test.js tests/quality.test.js` 运行。
+
 ## 维护与许可
 
-- [开发复核](docs/复核方法.md)介绍定帧、性能采样和异常恢复测试。
+- [开发复核](#开发复核)介绍定帧、性能采样和异常恢复测试。
 - [构建与发布](docs/自动发布.md)介绍产物校验、GitHub Pages 和 Release 发布流程。
 - 项目代码采用 [MIT License](LICENSE)。字体、Three.js 和 Electron 各自保留原有许可，详见[第三方资源说明](public/licenses/说明.txt)。
