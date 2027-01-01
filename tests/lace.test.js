@@ -27,6 +27,23 @@ function show(t,wind=0,still=false) {
   return b
 }
 
+test('来回定位时，绒带和吊绳只上传当帧全部可见顶点',()=>{
+  const {geometry}=cloth
+  const counts=new Set()
+  for(const t of [31.3,51.93,40,29.5,66.04,31.3]){
+    show(t)
+    if(!cloth.visible)continue
+    const strips=geometry.drawRange.count/(sides*slices*6)
+    counts.add(strips)
+    const vertices=strips*(slices+1)*sides
+    for(const attr of Object.values(geometry.attributes)){
+      assert.ok(vertices<=attr.count)
+      assert.deepEqual(attr.updateRanges,[{start:0,count:vertices*attr.itemSize}])
+    }
+  }
+  assert.ok(counts.size>=2)
+})
+
 function points(nodes,filter=()=>true) {
   const set=new Set(nodes.map(n=>n.userData.bone))
   const list=[]

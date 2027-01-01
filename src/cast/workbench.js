@@ -710,15 +710,20 @@ function bands(root) {
   const cloth=mesh(root,geo,mat)
   cloth.frustumCulled=false
   const axis=v(),side=v(),cross=v(),q=new T.Quaternion(),n=v(),point=v()
+  const curve=new T.CatmullRomCurve3([],false,'catmullrom',.424)
+  const last=v(),at=v(),before=v(),a=v(),tone=color()
   let count=0
   function add(nodes,size,thick,hue,normal=v(1,0,0),twist=0,trim=false,front=normal===up) {
-    const curve=new T.CatmullRomCurve3(nodes,false,'catmullrom',.424)
-    const tone=color(hue)
+    curve.points=nodes
+    tone.set(hue)
     // 放绳量取渲染用的同一条折线，松绳形成弧垂时也计入卷筒转角。
     let length=0
-    const last=v()
     for(let j=0;j<=slices;j++){
-      const t=j/slices,a=curve.getTangent(t),at=curve.getPoint(t)
+      const t=j/slices,w=typeof size==='function'?size(t):size
+      // 沿用 Three.js getTangent 在曲线参数域的差分步长，复用两端采样点。
+      curve.getPoint(Math.max(0,t-.0001),before)
+      curve.getPoint(Math.min(1,t+.0001),a).sub(before).normalize()
+      curve.getPoint(t,at)
       if(j)length+=last.distanceTo(at)
       last.copy(at)
       if(j===0){
@@ -733,11 +738,10 @@ function bands(root) {
         const angle=TAU*i/sides+twist*t
         const x=Math.cos(angle),z=Math.sin(angle)
         const index=count*(slices+1)*sides+j*sides+i
-        const w=typeof size==='function'?size(t):size
         point.copy(at).addScaledVector(side,w*x).addScaledVector(cross,thick*z)
         n.copy(side).multiplyScalar(x*thick).addScaledVector(cross,z*w).normalize()
-        points.setXYZ(index,...point)
-        normals.setXYZ(index,...n)
+        points.setXYZ(index,point.x,point.y,point.z)
+        normals.setXYZ(index,n.x,n.y,n.z)
         dye.setXYZ(index,tone.r,tone.g,tone.b)
         uv.setXY(index,x,trim?1:0)
       }
@@ -749,7 +753,11 @@ function bands(root) {
     cloth.visible=count>0
     if(count) {
       geo.setDrawRange(0,count*slices*sides*6)
-      for(const a of [points,normals,uv,dye])a.needsUpdate=true
+      for(const attr of [points,normals,uv,dye]){
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(0,count*(slices+1)*sides*attr.itemSize)
+        attr.needsUpdate=true
+      }
     }
     count=0
   }
