@@ -48,7 +48,7 @@ function studio() {
     scene.updateMatrixWorld(true)
     contents.expose(gift)
   }
-  return {prepare,sample,cast,gifts,contents,captures}
+  return {prepare,sample,cast,gifts,contents,captures,renderer}
 }
 
 function checkOptics(pack,gifts,cast,camera) {
@@ -113,6 +113,83 @@ test('同盒位换轮复用机身，清除成片与草稿，重新从第一张�
     assert.equal(model.enabled('flip'),t===performances.camera.finish)
     assert.equal(model.enabled('previous'),false)
   }
+})
+
+test('走纸时异步读回，显影前超时或读回失败只取同一底片，撤销后的回调不能覆盖新照片',async()=>{
+  const {prepare,sample,contents,captures,renderer}=studio()
+  let task,disposed=0,copies=0
+  const copy=renderer.readRenderTargetPixels
+  renderer.readRenderTargetPixelsAsync=(sink,x,y,w,h,bytes)=>{
+    const read=Promise.withResolvers()
+    task={...read,sink,bytes}
+    sink.addEventListener('dispose',()=>disposed++)
+    return read.promise
+  }
+  renderer.readRenderTargetPixels=(...args)=>{
+    assert.equal(args[0],task.sink)
+    copies++
+    copy(...args)
+  }
+  prepare('green')
+  const model=contents.models.green
+  const holder=model.targets.find(t=>t.action==='flip').node.parent
+  const photo=()=>holder.children.find(t=>t.material?.uniforms?.image).material.uniforms.image.value
+  const g={slot:'green',id:'camera',action:'shutter',show:10,age:12.4,serial:1,operation:1,close:0,state:{}}
+  function at(elapsed){
+    g.elapsed=elapsed
+    sample(g,16/9,elapsed)
+  }
+  at(.71)
+  const abandoned=task
+  g.close=.42
+  at(.71)
+  assert.equal(disposed,1)
+  assert.equal(model.enabled('flip'),false)
+  g.close=0
+  g.serial=g.operation=2
+  at(.91)
+  const lost=task
+  contents.releaseBuffers()
+  assert.equal(disposed,2)
+  at(.91)
+  assert.notEqual(task,lost)
+  const next=photo()
+  abandoned.resolve()
+  lost.reject(new Error('旧上下文失效'))
+  await Promise.resolve()
+  assert.equal(disposed,2)
+  assert.equal(copies,0)
+  task.bytes[0]=73
+  task.resolve(task.bytes)
+  await Promise.resolve()
+  at(4.8)
+  contents.releaseBuffers()
+  at(4.8)
+  assert.equal(disposed,3)
+  assert.equal(photo(),next)
+  assert.equal(photo().image.data[0],73)
+  assert.equal(captures.length,3)
+  for(const serial of [3,4]){
+    g.serial=g.operation=serial
+    at(.73)
+    if(serial===3)task.reject(new Error('读回失败'))
+    await Promise.resolve()
+    at(2.1)
+    task.resolve()
+    await Promise.resolve()
+    at(4.8)
+    assert.equal(copies,serial-2)
+    assert.equal(captures.length,serial+1)
+    assert.equal(disposed,serial+1)
+    assert.equal(photo().image.data[0],captures.length)
+  }
+  g.serial=g.operation=5
+  at(.75)
+  prepare('green')
+  task.resolve()
+  await Promise.resolve()
+  assert.equal(disposed,6)
+  assert.equal(model.enabled('flip'),false)
 })
 
 test('桌面和窄屏的三只相机均从镜片透过盒口瞄准五张脸，重拍和恢复不重复曝光',()=>{

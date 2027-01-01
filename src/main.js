@@ -87,7 +87,7 @@ async function start() {
   const cast=makeCast(scene,mats,plan)
   const snow = makeSnow(scene,plan)
   const ctx={
-    scene,mats,plan,clearing,cast,renderer:film.renderer,warm:film.warm,
+    scene,mats,plan,clearing,cast,review,renderer:film.renderer,warm:film.warm,
     beforeCapture(eye){
       forest.update(eye,quality)
       fir.update(eye.position,quality)

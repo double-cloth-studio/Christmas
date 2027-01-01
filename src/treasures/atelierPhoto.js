@@ -8,7 +8,7 @@ import { reflection, worldVertex } from '../materials.js'
 import { block, cylinder, finishMat, line } from './atelier.js'
 
 const imageSize=768, paperWidth=.533, paperHeight=.612
-const developed=performances.camera.finish
+const developing=2.08,developed=performances.camera.finish
 
 // 玻璃朝 +Z，拍摄机朝 -Z。两者的光心和光轴重合，方形底片上下移轴纳入树顶。
 // 用本帧表演完的头部与脚点定视场，第二张跳起和落肩均不依赖上一张的骨骼位置。
@@ -42,13 +42,15 @@ function viewfinder(ctx,glass,plan) {
 }
 
 // 只在曝光时拍一张。保留这一次读取的字节，显卡上下文恢复后可直接重新上传原来的成片。
-function expose(ctx,glass,plan) {
+function expose(ctx,glass,frame) {
   const {scene,renderer}=ctx
-  const camera=viewfinder(ctx,glass,plan)
+  const camera=viewfinder(ctx,glass,frame.portrait)
   const sink=new T.WebGLRenderTarget(imageSize,imageSize,{
     colorSpace:T.SRGBColorSpace,samples:4,generateMipmaps:false,
   })
   const bytes=new Uint8Array(imageSize*imageSize*4)
+  const copy=()=>renderer.readRenderTargetPixels(sink,0,0,imageSize,imageSize,bytes)
+  let read
   const previous=renderer.getRenderTarget()
   const height=uniforms.uHeight.value
   try {
@@ -56,10 +58,13 @@ function expose(ctx,glass,plan) {
     ctx.beforeCapture?.(camera)
     renderer.setRenderTarget(sink)
     renderer.render(scene,camera)
-    renderer.readRenderTargetPixels(sink,0,0,imageSize,imageSize,bytes)
+    // 快门只渲染一次。利用走纸到开始显影之间的原片时间读回，定帧和迟到帧需立即可见。
+    if(!ctx.review&&frame.elapsed<developing&&renderer.readRenderTargetPixelsAsync){
+      read=renderer.readRenderTargetPixelsAsync(sink,0,0,imageSize,imageSize,bytes)
+    }else copy()
   } finally {
     renderer.setRenderTarget(previous)
-    sink.dispose()
+    if(!read)sink.dispose()
     uniforms.uHeight.value=height
     ctx.afterCapture?.()
   }
@@ -68,8 +73,8 @@ function expose(ctx,glass,plan) {
   film.generateMipmaps=true
   film.minFilter=T.LinearMipmapLinearFilter
   film.magFilter=T.LinearFilter
-  film.needsUpdate=true
-  return film
+  if(!read)film.needsUpdate=true
+  return {film,sink,read,copy,frame}
 }
 
 // 手动分行时优先保留各句的完整性。单行从原字号起排，再按纸框和星纹的净空调字号。
@@ -363,9 +368,30 @@ export function makePrints(ctx,body,glass) {
     beam.quaternion.setFromUnitVectors(axis,direction.normalize())
   }
   const archive=[]
-  let draft=null,draftId=-1,ever=-1
+  let draft=null,draftId=-1,ever=-1,pending=null
+  function finishRead(shot,force=false){
+    if(shot!==pending||ctx.renderer.getContext?.().isContextLost())return
+    pending=null
+    try{
+      // 读回失败或到显影时仍未完成时，只读原底片，不重新取景。
+      if(force)shot.copy()
+      shot.film.needsUpdate=true
+    }finally{shot.sink.dispose()}
+  }
+  function discardDraft(){
+    if(pending){
+      // 显卡丢失时，尚未取得像素的曝光才需要在恢复后的同一帧重试。
+      pending.frame.exposed=null
+      pending.sink.dispose()
+      pending=null
+    }
+    draft?.dispose()
+    draft=null
+    draftId=-1
+  }
   // 换轮只清相纸。显卡恢复沿用原轮次，释放显存时仍需保留照片像素和曝光编号。
   function releaseImages(){
+    if(pending)discardDraft()
     for(const image of archive)image.dispose()
     draft?.dispose()
   }
@@ -381,9 +407,14 @@ export function makePrints(ctx,body,glass) {
   ]
   function capture(frame) {
     if(frame.serial===draftId||frame.serial===ever)return
-    draft?.dispose()
-    draft=expose(ctx,glass,frame.portrait)
+    discardDraft()
+    const shot=expose(ctx,glass,frame)
+    draft=shot.film
     draftId=frame.serial
+    if(shot.read){
+      pending=shot
+      shot.read.then(()=>finishRead(shot),()=>finishRead(shot,true))
+    }
   }
   function onAction(action,state) {
     if(action==='flip')state.back=!state.back
@@ -424,17 +455,14 @@ export function makePrints(ctx,body,glass) {
     const {action,elapsed:t,state,serial,close,show}=frame
     const shooting=action==='shutter'
     if(show<0)state.back=state.older=false
+    if(pending&&shooting&&t>=developing)finishRead(pending,true)
     if(shooting&&t>=developed&&draft&&draftId===serial){
       archive.unshift(draft)
       ever=draftId
       draft=null
       if(archive.length>2)archive.pop().dispose()
     }
-    if(draft&&(!shooting||close>=.35)){
-      draft.dispose()
-      draft=null
-      draftId=-1
-    }
+    if(draft&&(!shooting||close>=.35))discardDraft()
     const exposing=shooting&&serial!==ever
     const ready=smooth(4.16,5.32,show)*(1-smooth(.03,.35,close))
     const flip=state.back?1:0
@@ -459,7 +487,7 @@ export function makePrints(ctx,body,glass) {
       }else{
         const travel=.111*smooth(.66,.908,t)+.889*smooth(1.034,1.889,t)
         place(front,draft,ready*travel,{
-          lift:smooth(1.866,2.225,t),curl:1-smooth(1.47,1.839,t),dev:smooth(2.08,developed,t),
+          lift:smooth(1.866,2.225,t),curl:1-smooth(1.47,1.839,t),dev:smooth(developing,developed,t),
           recoil:t>2.22?.047*Math.sin((t-2.22)*21)*Math.exp(-(t-2.22)*5):0,
         })
         carriage(smooth(1.706,1.906,t),smooth(1.273,1.697,t))
