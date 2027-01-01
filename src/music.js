@@ -132,6 +132,7 @@ export function musicBox() {
   function arrangeScene(s,feedback) {
     const {gift:g}=s
     const inStory=s.mode==='story'
+    const rejoining=inStory&&rebuilding
     const gift=s.mode==='gift'
     const t=gift?(g.action?g.elapsed:g.age):s.mode==='character'?s.action.t:s.t
     const speed=playbackRate(s.mode)
@@ -186,7 +187,8 @@ export function musicBox() {
     const stamp=inStory?position:position-part*loopLength
     if(!bed||section!==part||bed.last>stamp) {
       section=part
-      bed=cursor(inStory?film:night,stamp<.074?0:stamp)
+      // 正常起播容许首帧稍晚。主动定位和重新接入时与拟音一样，从当前原片秒起排。
+      bed=cursor(inStory?film:night,!rejoining&&stamp<tolerance?0:stamp)
     }
     // 八音盒开始后不再生成新的伴奏音，已有声部退至背景。下一小节仍沿原时钟继续。
     const hush=gift&&g.action==='wind'?Math.max(0,(7.82-g.elapsed)/speed):0
@@ -356,7 +358,8 @@ export function musicBox() {
     paused=hidden
     if(hidden&&!startup?.late)startup=null
     if(!studio||!enabled||ctx.state==='closed'||!joined&&!hidden)return
-    // 暂停冻结当前余振。只有主动定位和模式切换才重建声音。
+    // 同一段暂停保留余振。暂停时若重播或跳过，先撤掉旧音再恢复声卡，不能等下一帧。
+    if(!hidden&&scene&&version!==scene.version&&!rebuilding)seek()
     return reconcile()
   }
   function stopChime() {

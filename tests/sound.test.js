@@ -519,6 +519,40 @@ test('首次按播放只排主片的首个音，推起增益后保留拨片瞬�
   await audio.set(false)
 })
 
+test('反复定位到开场首音之后不补拨片，明确回到零秒仍只排一次',async t=>{
+  withClock(t,Clock)
+  const audio=musicBox(),story=makeStory({seed:0})
+  story.start()
+  audio.update(story.s)
+  await audio.set(true)
+  const notes=()=>[...Clock.instance.live].filter(source=>!source.loop)
+  for(const time of [.03,.01,.05,0]){
+    story.seek(time)
+    audio.seek()
+    audio.update(story.s)
+    audio.update(story.s)
+    assert.equal(notes().length,time===0?6:0)
+  }
+  await audio.set(false)
+})
+
+test('暂停时重播或跳过，恢复音频线程前先撤销旧片段的预排',async t=>{
+  withClock(t,Clock)
+  const audio=musicBox(),story=makeStory({seed:0})
+  story.start()
+  audio.update(story.s)
+  await audio.set(true)
+  for(const jump of [story.start,()=>story.endStory(true)]){
+    assert.ok(audio.voices>0)
+    await audio.pause(true)
+    jump()
+    await audio.pause(false)
+    assert.equal(audio.voices,0)
+    audio.update(story.s)
+  }
+  await audio.set(false)
+})
+
 test('允许下次手势重试创建失败、拒绝、仍暂停或不结算的恢复，只排当前时间后的音',async t=>{
   const before=Clock.total
   let creations=0,calls=0
