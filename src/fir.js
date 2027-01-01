@@ -386,8 +386,12 @@ function levels(scene,models,material,items,shade,plan,type) {
     buckets[outer?Math.floor(angle/TAU*8)+vertical*8:32].push(item)
   }
   const patches=[]
-  for(const [j,parts] of buckets.entries()) {
-    if(!parts.length)continue
+  for(const [j,bucket] of buckets.entries()) {
+    if(!bucket.length)continue
+    // 按萌发时间连续提交实例。换种仍按原来的枝序取随机数，避免重新排列枝色和积雪厚度。
+    const parts=bucket.slice().sort((a,b)=>a.begin-b.begin)
+    const index=new Map(parts.map((p,i)=>[p,i]))
+    const order=bucket.map(p=>index.get(p))
     const obj=batch(scene,models[1],material,parts,shade,plan,type)
     const bounds=new T.Sphere().setFromPoints(parts.map(o=>o.center))
     bounds.radius+=.58
@@ -404,15 +408,16 @@ function levels(scene,models,material,items,shade,plan,type) {
     })
     obj.frustumCulled=true
     obj.geometry=variants[1]
-    patches.push({obj,variants,bounds,inner:j===32,parts})
+    patches.push({obj,variants,bounds,inner:j===32,parts,order,radius:Math.hypot(bounds.center.x,bounds.center.z)})
   }
   function update(eye,quality) {
     const distance=Math.hypot(eye.x,eye.z),t=uniforms.uStory.value
     // 退镜横移时，侧后方的新梢一露面就使用外冠等级。拍摄合影时按实体相机重新判断。
     const growing=t>=5&&(t<=24.05||t<24.53&&distance>11)
-    for (const {obj,variants,bounds,inner} of patches) {
+    // 着色器按层提前或推迟至多 .033 原片秒。留出浮点误差，正放、倒拖和烘影都按绝对秒取上界。
+    const until=uniforms.uGrowth.value+.034
+    for (const {obj,variants,bounds,inner,parts,radius} of patches) {
       const p=bounds.center
-      const radius=Math.hypot(p.x,p.z)
       const radial=(p.x*eye.x+p.z*eye.z)/(distance*radius+.001)
       const revealed=growing&&p.x<0&&p.z>-.54*radius
       const rear=radial<-.3&&!revealed
@@ -424,6 +429,17 @@ function levels(scene,models,material,items,shade,plan,type) {
       if(!inner&&(foreground||close))level=2
       if(quality<.6)level=!inner&&close?3:inner||rear?4:0
       obj.geometry=variants[level]
+      let count=parts.length
+      if(parts[count-1].begin>until){
+        let lo=0
+        while(lo<count){
+          const mid=(lo+count)>>>1
+          if(parts[mid].begin<=until)lo=mid+1
+          else count=mid
+        }
+      }
+      obj.geometry.instanceCount=count
+      obj.visible=count>0
     }
   }
   return {patches,update}
@@ -467,9 +483,10 @@ export function makeFir(scene,plan) {
   function vary(seed) {
     const rnd=random((seed|0)+3176)
     uniforms.uVariant.value=rnd(0,628)
-    for(const {obj,parts} of leaves.patches) {
+    for(const {obj,parts,order} of leaves.patches) {
       const {traits,axis}=obj.geometry.attributes
-      for(const [i,part] of parts.entries()){
+      for(const i of order){
+        const part=parts[i]
         traits.setZ(i,part.hue*rnd(.97,1.03))
         if(!part.original)continue
         const dir=part.original.clone().multiplyScalar(rnd(.956,1.044)).applyAxisAngle(up,rnd(-.085,.085))
@@ -484,9 +501,10 @@ export function makeFir(scene,plan) {
       traits.needsUpdate=axis.needsUpdate=true
     }
     for(const b of supports)b.mass=0
-    for(const {obj,parts} of flakes.patches) {
+    for(const {obj,parts,order} of flakes.patches) {
       const {traits}=obj.geometry.attributes
-      for(const [i,part] of parts.entries()){
+      for(const i of order){
+        const part=parts[i]
         const depth=rnd(.9,1.1)
         traits.setY(i,part.height*depth)
         part.load.weight=part.load.mass*depth

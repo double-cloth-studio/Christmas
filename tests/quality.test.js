@@ -72,4 +72,11 @@ test('流畅档减少雪坡和林线三角形，切回后恢复，定镜不重�
   assert.equal(count(.5),low)
   assert.deepEqual(batches.map(o=>o.instanceMatrix.version),versions)
   assert.equal(count(1),full)
+  // 相机轻微移动但可见集合不变时，不重新上传整片林线。
+  const active=scene.children.filter(o=>o.isInstancedMesh&&o.count>0)
+  const before=active.map(o=>o.instanceMatrix.version)
+  camera.position.x+=.00001
+  camera.updateMatrixWorld()
+  assert.equal(count(1),full)
+  assert.deepEqual(active.map(o=>o.instanceMatrix.version),before)
 })

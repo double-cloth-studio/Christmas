@@ -23,7 +23,7 @@ import { makeClearing } from './clearing.js'
 import { makeForest } from './forest.js'
 import { createFilm, graphicsContext } from './film.js'
 import { openAlbum } from './album.js'
-import { uniforms, smooth, wishLanding } from './shared.js'
+import { group, uniforms, smooth, wishLanding } from './shared.js'
 import { settings } from './settings.js'
 import { levels } from './quality.js'
 
@@ -70,7 +70,8 @@ async function start() {
   }
   const scene = new T.Scene()
   const clearing=makeClearing(scene)
-  const forest = makeForest(scene)
+  const horizon=group(scene)
+  const forest = makeForest(horizon)
   const plan = planTree()
   const fir = makeFir(scene,plan)
   const mats = materials()
@@ -123,9 +124,10 @@ async function start() {
   }
   const invalidate=film.shadows.invalidate
   const shadowView=new T.Vector3(0,4,18.15)
+  // 林缘在两台正交灯位的采样范围以外，不将主机位选出的远树送入阴影通道。
+  const moving=[horizon,cast.root,gifts.packs,snow.root,lights.g,memory.root,ornaments.root,homeward.root,air.root]
   function bake(phase,render) {
     // 静态影使用固定的正面细节和无风姿态，不能取决于从哪个机位拖到这一秒。
-    const moving=[cast.root,gifts.packs,snow.root,lights.g,memory.root,ornaments.root,homeward.root,air.root]
     const saved=moving.map(x=>x.visible)
     const {uGrowth,uStory,uWind,uForest,uTime}=uniforms
     const growth=uGrowth.value,t=uStory.value,wind=uWind.value,drift=uForest.value,time=uTime.value

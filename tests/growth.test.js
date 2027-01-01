@@ -338,6 +338,29 @@ test('三百处灯芯、玻璃罩和光晕共心，座轴扣在线上，管面�
   }
 })
 
+test('未萌发的针簇和积雪不提交，变更种子、细节或倒拖时不漏掉提前长出的枝梢',()=>{
+  const tree=makeFir(new Group(),planTree())
+  const patches=[...tree.leaves.patches,...tree.flakes.patches]
+  const eye=v(0,4,18)
+  for(const seed of [0,7177,25122026]){
+    tree.vary(seed)
+    for(const t of [24,9,15.8,19.31,22.6,18.147,12,24])for(const quality of [1,.5]){
+      uniforms.uGrowth.value=t
+      tree.update(eye,quality)
+      for(const {obj,parts} of patches){
+        const count=obj.geometry.instanceCount
+        assert.equal(obj.visible,count>0)
+        assert.equal(count,parts.filter(p=>p.begin<=t+.034).length)
+        for(let i=0;i<parts.length;i++){
+          const p=parts[i]
+          if(i>=count)assert.ok(p.begin+layerDelay(uniforms.uVariant.value,p.layer)>t)
+          assert.equal(obj.geometry.attributes.growth.getX(i),Math.fround(p.begin))
+        }
+      }
+    }
+  }
+})
+
 test('退镜抬头期间已经长出来的针叶和雪不换网格，靠近背面仍可使用最高细节',()=>{
   const tree=makeFir(new Group(),planTree())
   tree.vary(7177)

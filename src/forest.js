@@ -139,7 +139,7 @@ export function makeForest(scene) {
   const rand=random(92)
   const material=shader(forestVertex,forestFragment,{}, {side:T.DoubleSide})
   const sets=Array.from({length:15},(_,i)=>({
-    geometry:winterFir(Math.floor(i/3),random(860+i%3)),entries:[],
+    geometry:winterFir(Math.floor(i/3),random(860+i%3)),entries:[],visible:[],
   }))
   const tmp=new T.Object3D()
   function tree(x,z,h,level) {
@@ -201,6 +201,18 @@ export function makeForest(scene) {
     [9.7,-19.3,4.88],[9.73,-18.6,2.74],[14.28,-19.31,3.69],[15.79,-19.32,6.34],
   ])tree(x,z,h,1)
   for(const set of sets) {
+    // 球形粗筛在画幅边缘会留下整棵高树。用实际网格的包围盒再筛一次，
+    // 给顶点着色器沿世界 X 方向的最大风偏留足空间。
+    set.geometry.computeBoundingBox()
+    const bounds=set.geometry.boundingBox
+    const drift=.052*Math.max(bounds.min.y**2,bounds.max.y**2)
+    set.entries=set.entries.map(entry=>{
+      const box=bounds.clone().applyMatrix4(entry.mat)
+      const wind=drift*entry.mat.elements[5]
+      box.min.x-=wind
+      box.max.x+=wind
+      return {...entry,box}
+    })
     set.object=new T.InstancedMesh(set.geometry,material,set.entries.length)
     scene.add(set.object)
     set.object.count=0
@@ -220,17 +232,23 @@ export function makeForest(scene) {
     frustum.setFromProjectionMatrix(transform)
     const eye=camera.position
     const radius=Math.hypot(eye.x,eye.z)
-    for (const [i,{entries,object}] of sets.entries()) {
-      let count=0
-      for(const {mat,sphere,level} of entries) {
+    for (const [i,{entries,object,visible}] of sets.entries()) {
+      let count=0,changed=false
+      for(const {mat,sphere,level,box} of entries) {
         const use=quality<.6?(level===0?2:4):quality<.95?Math.min(3,level+1):level
         if(use!==Math.floor(i/3)||!frustum.intersectsSphere(sphere))continue
         const p=sphere.center
         if(p.x*eye.x+p.z*eye.z>0&&Math.abs(p.x*eye.z-p.z*eye.x)<7.6*radius)continue
-        object.setMatrixAt(count++,mat)
+        if(!frustum.intersectsBox(box))continue
+        if(visible[count]!==mat){
+          visible[count]=mat
+          object.setMatrixAt(count,mat)
+          changed=true
+        }
+        count++
       }
       object.count=count
-      if(count)object.instanceMatrix.needsUpdate=true
+      if(changed)object.instanceMatrix.needsUpdate=true
     }
   }
   return {update}
