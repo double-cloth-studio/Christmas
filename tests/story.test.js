@@ -4,9 +4,58 @@ import { drawGifts, slots, giftIds, performances } from '../src/selection.js'
 import { actors, characterDuration, makeStory, untying } from '../src/story.js'
 import { playSeconds, sampleSeconds } from '../src/beats.js'
 import { actorView } from '../src/cinematography.js'
+import { seekControl } from '../src/controls.js'
 import { v } from '../src/shared.js'
 
 const giftSeconds=sample=>playSeconds('gift',sample)
+
+test('三维和图册共用拖动时钟，只有发起指针能松手，失焦、暂停和键盘定位各自收尾',()=>{
+  const story=makeStory({seed:0}),{s}=story
+  const bar=new EventTarget(),events=[]
+  bar.setPointerCapture=id=>events.push(id)
+  const send=(type,pointerId=1)=>bar.dispatchEvent(Object.assign(new Event(type),{pointerId,button:0}))
+  seekControl(bar,story,{
+    pause:()=>events.push(s.scrubbing||s.paused?'停':'播'),
+    seeked:()=>events.push('定位'),
+    finish:()=>{events.push('片尾');story.endStory(true)},
+  })
+  story.start()
+  for(const end of ['pointerup','pointercancel','lostpointercapture','blur']){
+    events.length=0
+    send('pointerdown')
+    send('pointerdown',2)
+    bar.valueAsNumber=playSeconds('story',40)
+    send('input')
+    send('pointerup',2)
+    story.tick(1.28)
+    assert.equal(s.t,40)
+    assert.equal(s.scrubbing,true)
+    send(end)
+    send('lostpointercapture')
+    assert.deepEqual(events,[1,'停','定位','播'])
+    assert.equal(s.scrubbing,false)
+    story.tick(.1)
+    assert.ok(s.t>40)
+  }
+  s.paused=true
+  send('pointerdown')
+  send('input')
+  send('pointerup')
+  story.tick(1)
+  assert.equal(s.t,40)
+  assert.equal(events.at(-1),'停')
+  bar.valueAsNumber=playSeconds('story',80)
+  send('input')
+  assert.equal(s.mode,'free')
+  assert.equal(events.at(-1),'片尾')
+  story.start()
+  send('pointerdown')
+  send('input')
+  assert.equal(s.mode,'story')
+  send('pointerup')
+  assert.equal(s.mode,'free')
+  assert.equal(events.filter(e=>e==='片尾').length,2)
+})
 
 test('第三次唤鹿蹭掌后，互动和镜头同步等到绕盒回程结束',()=>{
   for(const reduced of [false,true]){

@@ -40,7 +40,7 @@ export function makeStory(config=settings.giftSelection,treeSeed) {
   function start() {
     if(s.mode==='story'){
       seek(0)
-      s.paused=false
+      s.paused=s.scrubbing=false
       return
     }
     if(s.watched){

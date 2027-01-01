@@ -1,5 +1,6 @@
 import { makeStory, storyDuration } from './story.js'
-import { playSeconds, sampleSeconds } from './beats.js'
+import { playSeconds } from './beats.js'
+import { seekControl } from './controls.js'
 import { slots, slotNames } from './selection.js'
 import { settings } from './settings.js'
 import { musicBox } from './music.js'
@@ -51,6 +52,18 @@ export function openAlbum(canvas){
       verse.scrollTop=0
     }
   }
+  function soundUI(){
+    const music=get('music')
+    if(music.dataset.sound===audio.status)return
+    music.dataset.sound=audio.status
+    music.setAttribute('aria-pressed',String(audio.enabled))
+    music.title=audio.enabled?'关闭全部声音':'开启全部声音'
+    music.setAttribute('aria-label',music.title)
+    get('sound-off').toggleAttribute('hidden',audio.enabled)
+    get('sound-pause').toggleAttribute('hidden',audio.status!=='paused')
+    get('sound-wait').toggleAttribute('hidden',!audio.enabled||audio.status!=='waiting')
+    get('sound-retry').toggleAttribute('hidden',audio.status!=='blocked')
+  }
   function sync(){
     const playing=s.mode==='story',free=s.mode==='free'
     play.hidden=get('boxes').hidden=!free
@@ -61,13 +74,7 @@ export function openAlbum(canvas){
     pause.setAttribute('aria-label',s.paused?'继续':'暂停')
     pause.title=pause.getAttribute('aria-label')
     pause.querySelectorAll('path').forEach((node,i)=>node.toggleAttribute('hidden',i!==Number(s.paused)))
-    const music=get('music')
-    music.setAttribute('aria-pressed',String(audio.enabled))
-    music.title=audio.enabled?'关闭全部声音':'开启全部声音'
-    music.setAttribute('aria-label',music.title)
-    get('sound-off').toggleAttribute('hidden',audio.enabled)
-    get('sound-wait').toggleAttribute('hidden',!audio.enabled||audio.status!=='waiting')
-    get('sound-retry').toggleAttribute('hidden',audio.status!=='blocked')
+    soundUI()
     if(free){
       show(s.round.ended?'ending':'tree',s.round.ended?captions.welcome:'')
       for(const button of get('boxes').children){
@@ -75,33 +82,46 @@ export function openAlbum(canvas){
         button.textContent=box.done?names[box.id]:slotNames[box.slot]
       }
     }else if(playing){
-      const elapsed=playSeconds('story',s.t)
-      get('time').textContent=clock(elapsed)
-      seek.value=String(elapsed)
-      seek.style.setProperty('--progress',elapsed/length*100+'%')
-      let index=chapters.length-1
-      while(index>0&&chapters[index][0]>s.t)index--
-      const [,id,key]=chapters[index]
-      show(id,captions[key])
+      position()
     }else if(s.gift){
       const {id}=s.gift
       show(id,id==='letter'?captions.letter.join('\n'):captions[id])
     }
   }
+  function position(){
+    const elapsed=playSeconds('story',s.t)
+    const stamp=clock(elapsed)
+    if(get('time').textContent!==stamp){
+      get('time').textContent=stamp
+      seek.setAttribute('aria-valuetext',stamp+'，共'+clock(length))
+    }
+    if(!s.scrubbing)seek.value=String(elapsed)
+    seek.style.setProperty('--progress',elapsed/length*100+'%')
+    let index=chapters.length-1
+    while(index>0&&chapters[index][0]>s.t)index--
+    const [,id,key]=chapters[index]
+    show(id,captions[key])
+  }
+  function syncPlayback(){
+    last=0
+    audio.pause(hidden||s.paused||s.scrubbing)?.then(soundUI)
+    sync()
+  }
   function leave(){
+    const slot=s.gift?.slot
     if(s.mode==='story')story.endStory(true)
     else{
       story.free()
       s.round.takeEnding()
     }
-    audio.pause(false)
-    sync()
+    syncPlayback()
+    const target=slot?get('boxes').querySelector('[value="'+slot+'"]'):play
+    target.focus({preventScroll:true})
   }
   function toggle(){
+    if(s.scrubbing)return
     s.paused=!s.paused
-    audio.pause(s.paused)
-    last=0
-    sync()
+    syncPlayback()
   }
   for(const slot of slots){
     const button=document.createElement('button')
@@ -116,14 +136,18 @@ export function openAlbum(canvas){
     get('boxes').append(button)
   }
   get('retry').onclick=()=>{location.hash='';location.reload()}
-  play.onclick=get('restart').onclick=()=>{story.start();last=0;audio.pause(false);sync()}
+  play.onclick=get('restart').onclick=()=>{story.start();syncPlayback()}
   get('skip').onclick=back.onclick=leave
   pause.onclick=toggle
-  seek.oninput=()=>{story.seek(sampleSeconds('story',seek.valueAsNumber));audio.seek();sync()}
-  get('music').onclick=()=>{audio.set(!audio.enabled)?.then(sync);sync()}
+  seekControl(seek,story,{
+    pause:syncPlayback,
+    seeked(){last=0;audio.seek();position()},
+    finish:leave,
+  })
+  get('music').onclick=()=>{audio.set(!audio.enabled)?.then(soundUI);soundUI()}
   window.addEventListener('click',event=>{
-    if(event.isTrusted&&event.target!==get('music')&&audio.enabled&&!s.paused&&audio.status!=='playing')
-      audio.set(true)?.then(sync)
+    if(event.isTrusted&&event.target!==get('music')&&audio.enabled&&!s.paused&&!s.scrubbing&&audio.status!=='playing')
+      audio.set(true)?.then(soundUI)
   })
   const full=get('fullscreen')
   full.onclick=()=>{
@@ -147,22 +171,25 @@ export function openAlbum(canvas){
   })
   function suspend(){
     hidden=document.hidden||minimized
-    last=0
-    audio.pause(hidden||s.paused)
+    if(hidden)s.scrubbing=false
+    syncPlayback()
   }
   window.desktop?.onMinimize(value=>{minimized=value;suspend()})
   document.addEventListener('visibilitychange',suspend)
   function tick(){
-    if(hidden||s.paused)return
+    if(hidden||s.paused||s.scrubbing)return
     const now=performance.now()
     const playing=s.mode==='story'
     story.tick(last?(now-last)/1000:0)
     last=now
     // 图册只播放主片和环境声，礼物不播放三维机构的定时拟音。
     audio.update(s.gift?{...s,mode:'free',gift:null}:s)
-    if(playing)sync()
+    soundUI()
+    if(playing){
+      if(s.mode==='story')position()
+      else sync()
+    }
   }
-  sync()
   document.body.classList.add('ready','album')
   suspend()
   setInterval(tick,100)

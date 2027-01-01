@@ -40,6 +40,33 @@ export function qualityControl(button,interact) {
   return ()=>low?.5:1
 }
 
+// 拖动期间冻结播放时钟，保留手动暂停意愿。键盘定位没有指针松开事件。
+export function seekControl(bar,story,{pause,seeked,finish}) {
+  const {s}=story
+  let pointer
+  bar.addEventListener('pointerdown',event=>{
+    if(s.mode!=='story'||s.scrubbing||event.button!==0)return
+    pointer=event.pointerId
+    bar.setPointerCapture(pointer)
+    s.scrubbing=true
+    pause()
+  })
+  bar.addEventListener('input',()=>{
+    if(s.mode!=='story')return
+    story.seek(sampleSeconds('story',bar.valueAsNumber))
+    seeked()
+    if(!s.scrubbing&&s.t>=storyDuration)finish()
+  })
+  function release(event){
+    if(!s.scrubbing||event.type!=='blur'&&event.pointerId!==pointer)return
+    s.scrubbing=false
+    if(s.t>=storyDuration)finish(event)
+    else pause(event)
+  }
+  for(const type of ['pointerup','pointercancel','lostpointercapture','blur'])bar.addEventListener(type,release)
+  bar.ownerDocument?.defaultView.addEventListener('blur',release)
+}
+
 export function controls(canvas,rig,tree,plan,ornaments,cast,gifts,contents,house,story,review) {
   const picker=projector(rig.camera,plan,tree,ornaments,cast,gifts,contents,house,story)
   const audio=musicBox(),words=titles(rig,picker,contents)
@@ -265,27 +292,11 @@ export function controls(canvas,rig,tree,plan,ornaments,cast,gifts,contents,hous
   byId('restart').addEventListener('click',restart)
   byId('skip').addEventListener('click',skip)
   pause.addEventListener('click',togglePause)
-  seek.addEventListener('pointerdown',e=>{
-    interact()
-    s.scrubbing=true
-    seek.setPointerCapture(e.pointerId)
-    mute()
+  seekControl(seek,story,{
+    pause(event){interact();mute(event)},
+    seeked(){interact();approach=null;audio.seek()},
+    finish:skip,
   })
-  seek.addEventListener('input',()=>{
-    interact()
-    approach=null
-    story.seek(sampleSeconds('story',seek.valueAsNumber))
-    audio.seek?.()
-    // 键盘的 End 没有指针松开事件，暂停中定位到片尾也要回到可探索状态。
-    if(!s.scrubbing&&s.t>=storyDuration)skip()
-  })
-  function releaseSeek(event){
-    if(!s.scrubbing)return
-    s.scrubbing=false
-    if(s.t>=storyDuration)skip(event)
-    else mute(event)
-  }
-  for(const type of ['pointerup','pointercancel','lostpointercapture','blur'])seek.addEventListener(type,releaseSeek)
   back.addEventListener('click',()=>{
     // 「返回树下」直接离开小屋。「回到小屋」与 Esc 仍可只折起信纸。
     if(words.expanded)words.read(false)
