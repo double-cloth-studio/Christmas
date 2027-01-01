@@ -4,6 +4,7 @@ import { settings } from './settings.js'
 export const snowMark=Object.freeze([-1.198,.068,4.287])
 export const storyDuration=80, untying=2.4
 export const shutterBeat=.6
+export const strikeBeat=Object.freeze({kick:1.04,net:1.95,return:2.658})
 export function playbackRate(mode) {
   const rate=settings.playback[mode]??(mode==='closing'?settings.playback.gift:1)
   return Number.isFinite(rate)&&rate>0?rate:1

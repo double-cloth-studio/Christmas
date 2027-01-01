@@ -1,4 +1,4 @@
-import { closingBeat, delivery, homeBeat, lightUp, playSeconds, settled, shutterBeat, untying, wishBeat } from './beats.js'
+import { closingBeat, delivery, homeBeat, lightUp, playSeconds, settled, shutterBeat, strikeBeat, untying, wishBeat } from './beats.js'
 import { smooth } from './shared.js'
 import { goldBeat, parcelBeat } from './cast/blocking.js'
 import { rigging } from './cast/hoist.js'
@@ -236,9 +236,9 @@ const actions={
 }
 function shooting(side,speed) {
   // 两位观众始终守在自己的边线，落雪的左右声像不随射门脚交换。回看整段用同一倍数。
-  return [[.437,'grass',.83,-.23*side],[.887,'lace',.46,.19*side],[1.04,'kick',.99,.067*side],
-    [1.95,'net',1,-.24*side],[2.134,'net',.4,-.22*side],[2.417,'jingle',.36,0,86],
-    [2.484,'snow',.48,-.36],[2.618,'snow',.4,.36],[2.658,'grass',.27,-.26*side],
+  return [[.437,'grass',.83,-.23*side],[.887,'lace',.46,.19*side],[strikeBeat.kick,'kick',.99,.067*side],
+    [strikeBeat.net,'net',1,-.24*side],[2.134,'net',.4,-.22*side],[2.417,'jingle',.36,0,86],
+    [2.484,'snow',.48,-.36],[2.618,'snow',.4,.36],[strikeBeat.return,'grass',.27,-.26*side],
     [3.54,'grass',.54,.12*side]]
     .map(([at,...cue])=>[at*speed,...cue])
 }
@@ -332,6 +332,6 @@ export function soundCues(s) {
     return rows.filter(([,voice])=>voice==='rail'?joint++%4===0:['whistle','latch','wood'].includes(voice))
   }
   if(g.id==='cleats')return rows.filter(([at,voice],i)=>
-    voice==='kick'||voice==='snow'||voice==='net'&&at===1.95*(a==='replay'?2:1)||i===rows.length-1)
+    voice==='kick'||voice==='snow'||voice==='net'&&at===strikeBeat.net*(a==='replay'?2:1)||i===rows.length-1)
   return rows.filter(([at],i)=>!i||at-rows[i-1][0]>.449).slice(0,5)
 }

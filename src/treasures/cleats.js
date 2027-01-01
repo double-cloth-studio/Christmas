@@ -1,26 +1,31 @@
 import * as T from 'three'
 import { clamp, group, mix, smooth, TAU, v } from '../shared.js'
 import { joinParts } from '../craft.js'
+import { strikeBeat } from '../beats.js'
+import { performances } from '../selection.js'
 import {
   block, cylinder, ellipsoid, finishMat, line, pulse, rad, shade, shot, tissue,
 } from './atelier.js'
 import { makeBoot } from './atelierBoot.js'
-import { ballRadius, football, frost, makePitch, spotZ, turfY } from './atelierPitch.js'
+import { ballRadius, football, frost, hitX, hitY, makePitch, netW, netZ, spotZ, turfY } from './atelierPitch.js'
 
-const release=1.04
+const {kick,net}=strikeBeat
+const {duration}=performances.cleats
 const ramp=new T.CatmullRomCurve3([
   v(.387,.071,-.136),v(.329,.059,-.103),v(.236,.024,-.104),
   v(.115,.003,-.089),v(0,0,spotZ),
 ])
+// 场地局部坐标，+Z 朝向球鞋。落地后先离网，再从立柱前方绕入弧形侧槽。
 const gutter=new T.CatmullRomCurve3([
-  v(.233,.006,-.259),v(.346,.006,-.273),v(.407,.007,-.213),
-  v(.381,.001,-.148),v(.268,0,-.137),v(.119,0,-.123),v(.047,0,-.077),v(0,0,spotZ),
+  v(hitX,.006,-.259),v(.274,.006,-.236),v(netW*.5-.023,.006,netZ+.079),
+  v(.369,.005,-.171),v(.347,.005,-.148),v(.268,.005,-.137),
+  v(.119,.004,-.123),v(.047,.003,-.077),v(0,0,spotZ),
 ])
 
 // 左右脚用同一段动作的两个力学方向。支撑动作到位后保持绝对落点不动，直至回球。
 export function footMotion(side,active,t) {
   const ready={x:side*.164,y:0,z:.17,yaw:-side*.096,pitch:0,roll:0}
-  if(t<=0||t>=3.6)return ready
+  if(t<=0||t>=duration)return ready
   if(side!==active){
     const press=pulse(t,.018,.437,2.86,3.54)
     const lift=Math.sin(Math.PI*press)
@@ -48,20 +53,20 @@ export function footMotion(side,active,t) {
 }
 
 export function ballMotion(side,t) {
-  const o={point:v(0,ballRadius+.005,spotZ),spin:0,squash:pulse(t,1.033,1.04,1.045,1.124)}
-  if(t<release)return o
-  const f=clamp((t-release)/(1.95-release))
-  o.point.set(-side*(.233*f+.016*Math.sin(f*Math.PI)),
-    ballRadius+.005+.144*f+.203*f*(1.-f),mix(spotZ,-.263,f))
+  const o={point:v(0,ballRadius+.005,spotZ),spin:0,squash:pulse(t,1.033,kick,1.045,1.124)}
+  if(t<kick)return o
+  const f=clamp((t-kick)/(net-kick))
+  o.point.set(-side*(hitX*f+.016*Math.sin(f*Math.PI)),
+    mix(o.point.y,hitY,f)+.203*f*(1.-f),mix(spotZ,-.263,f))
   o.spin=f*TAU*1.163
-  if(t<=1.95)return o
-  const dt=t-1.95
-  const sink=smooth(2.128,2.658,t)
+  if(t<=net)return o
+  const dt=t-net
+  const sink=smooth(2.128,strikeBeat.return,t)
   o.point.z-=.122*Math.sin(dt*17.1)*Math.exp(-dt*5.21)*(1-sink)-.004*sink
-  o.point.y=mix(.198,ballRadius+.006,sink)
+  o.point.y=mix(hitY,ballRadius+.006,sink)
   o.spin+=sink*2.18
-  if(t>=2.658) {
-    const f=smooth(2.658,3.6,t)
+  if(t>=strikeBeat.return) {
+    const f=smooth(strikeBeat.return,duration,t)
     gutter.getPointAt(f,o.point)
     o.point.x*=-side
     o.point.y+=ballRadius+.005*smooth(.128,.911,f)

@@ -7,7 +7,7 @@ import { performances } from '../src/selection.js'
 import { makeCameraGift } from '../src/treasures/camera.js'
 import { makeCleats, ballMotion, footMotion } from '../src/treasures/cleats.js'
 import { shoeSurface } from '../src/treasures/atelierBoot.js'
-import { ballRadius } from '../src/treasures/atelierPitch.js'
+import { ballRadius, netW, netZ } from '../src/treasures/atelierPitch.js'
 import { makeWhale } from '../src/treasures/whale.js'
 import { whalePose } from '../src/treasures/atelierCetacean.js'
 import { seaMotion } from '../src/treasures/atelierSea.js'
@@ -115,6 +115,36 @@ test('鞋面和足弓镜像，支撑脚静止，触球时机、侧旋方向及�
         if(foot===side&&t===1.04)assert.ok(gap<.0012)
       }
     }
+  }
+})
+
+test('两侧回球逐帧绕开门柱和侧槽，入网时提前收盒仍沿横梁折网',()=>{
+  for(const foot of [-1,1]){
+    const end=performances.cleats.duration
+    let last
+    for(let i=0;i<=240;i++){
+      const point=ballMotion(foot,end-i/240).point
+      const x=Math.abs(point.x)
+      assert.ok(Math.hypot(x-netW/2,point.z-netZ)>ballRadius+.011)
+      for(let j=0;j<=38;j++){
+        const u=j/38
+        const rail=.318+.109*Math.sin(Math.PI*u)**.69
+        assert.ok(Math.hypot(x-rail,point.y-.001,point.z+.275-.183*u)>ballRadius+.0063)
+      }
+      if(last)assert.ok(point.distanceTo(last)<.005)
+      last=point
+    }
+  }
+  const ctx=miniature(),model=makeCleats(ctx)
+  let net
+  ctx.root.traverse(o=>{if(o.isLineSegments)net=o})
+  const bar=model.targets.find(t=>t.action==='replay').node
+  for(const close of [0,.13,.21,.24,.27,.3,.21,0]){
+    model.update(frame(10,'right',2.11,{},1,close))
+    const pos=net.geometry.attributes.position
+    const corner=v().fromBufferAttribute(pos,pos.count-1)
+    assert.ok(Math.abs(corner.y-bar.position.y)<1e-6)
+    assert.ok(Math.abs(corner.x-netW*bar.scale.x/2)<1e-6)
   }
 })
 

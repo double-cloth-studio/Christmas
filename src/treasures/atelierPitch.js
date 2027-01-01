@@ -1,13 +1,15 @@
 import * as T from 'three'
 import { attribute, group, mesh, mix, sequence, smooth, TAU, v } from '../shared.js'
 import { joinParts } from '../craft.js'
+import { strikeBeat } from '../beats.js'
 import { block, cylinder, ellipsoid, finishMat, halo, line, range, sample } from './atelier.js'
 
 export const turfY=.073
 export const ballRadius=.049
 export const spotZ=-.047
-const netW=.69,netH=.27,netZ=-.291
-const hitX=.233,hitY=.198
+export const netW=.69,netZ=-.291
+const netH=.27
+export const hitX=.233,hitY=.198
 
 // 取正二十面体的每条棱三等分，拼成十二块黑色五边形和二十块白色六边形。
 // 每块拼片独立起拱并在缝合边缘压低，球高速旋转时依旧有清晰的片间分界。
@@ -161,12 +163,16 @@ function createNet(parent,m) {
   parent.add(mesh)
   const pos=geom.attributes.position
   pos.setUsage(T.DynamicDrawUsage)
-  let previous=NaN
-  return (strength,t,foot,a)=>{
-    const hit=t>=1.946&&t<2.778
-    const current=hit?(t+4)*foot:strength-a
-    if(previous===current)return
-    previous=current
+  let tension,angle,impact,amplitude
+  return (strength,t,foot,a,close)=>{
+    const hit=t>=strikeBeat.net&&t<2.778?1-smooth(0,.119,close):0
+    // 收盒时动作秒数冻结，网面仍要随门柱收拢，不能沿用进球帧的高度与张力。
+    const current=hit?t*foot:0
+    if(tension===strength&&angle===a&&impact===current&&amplitude===hit)return
+    tension=strength
+    angle=a
+    impact=current
+    amplitude=hit
     for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
       const u=i/cols,q=j/rows
       const x=(u-.5)*(netW-2*q*netH*Math.sin(a))
@@ -178,9 +184,9 @@ function createNet(parent,m) {
       if(hit){
         // 四边固定，冲量从触球点径向传播，第二次回摆比第一次弱。
         const d=Math.hypot(x+foot*hitX,y-hitY)
-        const dt=Math.max(0,t-1.946-d*.46)
+        const dt=Math.max(0,t-strikeBeat.net-d*.46)
         const wave=Math.sin(dt*17.1)*Math.exp(-dt*5.21)
-        z-=edge*wave*.122*Math.exp(-((d/.177)**2))
+        z-=hit*edge*wave*.122*Math.exp(-((d/.177)**2))
       }
       pos.setXYZ(j*(cols+1)+i,x,y*Math.cos(a),z)
     }
@@ -227,7 +233,7 @@ function goal(parent,m,seed){
       aura(lit)
     }
     net.visible=up>.061
-    weave(lock,t,foot,a)
+    weave(lock,t,foot,a,close)
     top.position.y=netH*Math.cos(a)
     top.scale.x=(netW-2*netH*Math.sin(a))/netW
   }
@@ -247,7 +253,7 @@ function spray(parent,m,seed){
   return (t,reduced)=>{
     let j=0
     if(!reduced&&t>1.031&&t<2.921)for(const {x,y,z,lag,high,place,size} of specs){
-      const age=t-(high?1.95:1.04)-lag
+      const age=t-(high?strikeBeat.net:strikeBeat.kick)-lag
       if(age<0||age>.52)continue
       const u=age/.52
       tiny.position.set((high?place:0)+x*u,
