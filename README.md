@@ -117,7 +117,7 @@ giftSelection: { pool: null, fixed: { green: 'train', ivory: 'musicBox', red: 'l
 
 ## 性能与兼容性
 
-从 2.1.0 起，画质由观看者在窗口内切换。金色星光山景表示高画质，像素山景表示低画质。切换时保留镜头、进度和本轮礼物。设备性能和帧率不会改变所选档位，刷新页面或重新打开程序后恢复高画质。旧版的 `settings.quality`、`--low` 和 `?quality=low` 已停用。
+画质由观看者在窗口内切换。金色星光山景表示高画质，像素山景表示低画质。切换时保留镜头、进度和本轮礼物。设备性能和帧率不会改变所选档位，刷新页面或重新打开程序后恢复高画质。
 
 三维画面无法正常显示时，两款 EXE 都支持直接打开图册。
 
@@ -142,7 +142,7 @@ review.shot({ ending: 8.6, order: ['red', 'green', 'ivory'] })
 
 `story`、`wish`、`show` 和 `elapsed` 使用原片秒，`ending` 使用实际秒。默认主片的第 56 秒对应 `story: 40`。`review.map`、`review.giftSeed` 和 `review.treeSeed` 分别返回当前盒位、礼物种子与树木种子。
 
-普通开发页中，`inspection.quality` 显示当前画质（高画质 `1`，低画质 `0.5`），`inspection.film.renderer.info.render` 提供渲染统计。显卡恢复与画质切换的自动测试可用 `node --test tests/recovery.test.js tests/quality.test.js` 运行。
+普通开发页中，`inspection.quality` 显示当前画质（高画质 `1`，低画质 `0.5`）。`inspection.film.renderer.info.render` 统计主画面和后处理，主画面之前的阴影和拍照需单独采样。显卡恢复与画质切换的自动测试可用 `node --test tests/recovery.test.js tests/quality.test.js` 运行。
 
 ## 维护与许可
 
