@@ -1,4 +1,5 @@
 import { slots } from './selection.js'
+import { shutterBeat, untying } from './beats.js'
 import { shown } from './shared.js'
 import { makeCameraGift } from './treasures/camera.js'
 import { makeCleats } from './treasures/cleats.js'
@@ -37,20 +38,26 @@ function dismantle({root,lid},model,shared,remove=true,pending=null) {
 export function makeContents(gifts,ctx) {
   const shared=new Set(Object.values(ctx.mats))
   const models={}
+  const cold=new Set()
   let last=null,lastGift=null,lastAction=-1,linking=null
   function prepare(round) {
     if(round===last)return
     for(const [i,slot] of slots.entries()) {
       const pack=gifts.boxes[slot]
-      if(models[slot])dismantle(pack,models[slot],shared,true,linking)
       const id=round.map[slot]
-      const model=workshops[id]({...ctx,...pack,gifts:gifts.packs,seed:(round.seed+i*1373)|0})
-      models[slot]=model
-      model.update({time:0,show:-2.4,action:null,elapsed:0,serial:0,close:0,reduced:false,state:{},hover:null})
+      // 草场和潮汐台的纹理、雪屑与浪形取自选礼种子。其余机构只取决于款式和盒型。
+      const seeded=id==='cleats'||id==='whale'
+      if(last?.map[slot]===id&&(!seeded||last.seed===round.seed)){
+        models[slot].reset?.()
+      }else{
+        if(models[slot])dismantle(pack,models[slot],shared,true,linking)
+        models[slot]=workshops[id]({...ctx,...pack,gifts:gifts.packs,seed:(round.seed+i*1373)|0})
+        cold.add(slot)
+      }
+      models[slot].update({time:0,show:-untying,action:null,elapsed:0,serial:0,close:0,reduced:false,state:{},hover:null})
       pack.root.visible=pack.lid.visible=false
     }
     last=round
-    linking=null
     lastGift=null
     lastAction=-1
   }
@@ -58,16 +65,20 @@ export function makeContents(gifts,ctx) {
   function warm(entireScene=false) {
     // 第一次顺带链接尚未登场的幼苗、盘线、星愿和尾声，后续换轮只处理盒内的新材质。
     const jobs=entireScene?[ctx.warm(ctx.scene,ctx.scene)]:[]
-    if(!entireScene)for(const {root,lid} of Object.values(gifts.boxes)){
+    if(!entireScene)for(const slot of cold){
+      const {root,lid}=gifts.boxes[slot]
       for(const part of [root,lid]){
         if(!part.children.length)continue
         const visible=part.visible
         part.visible=true
-        jobs.push(ctx.warm(part,ctx.scene))
-        part.visible=visible
+        try {jobs.push(ctx.warm(part,ctx.scene))}
+        finally {part.visible=visible}
       }
     }
-    // 极快换轮时等链接完成再释放旧材质，避免驱动仍在读取编译结果。
+    cold.clear()
+    if(!jobs.length)return
+    // 极快换轮时等链接完成再释放旧材质，复用的部件可能仍在上一批中链接。
+    if(linking)jobs.push(linking)
     const job=linking=Promise.allSettled(jobs)
     job.then(()=>{if(linking===job)linking=null})
   }
@@ -91,7 +102,7 @@ export function makeContents(gifts,ctx) {
     item.update(g)
   }
   function expose(g){
-    if(g?.action!=='shutter'||g.elapsed<.6||g.exposed===g.serial||g.close>0)return
+    if(g?.action!=='shutter'||g.elapsed<shutterBeat||g.exposed===g.serial||g.close>0)return
     const item=models[g.slot]
     g.exposed=g.serial
     item.capture(g)

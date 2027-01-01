@@ -89,6 +89,32 @@ function checkOptics(pack,gifts,cast,camera) {
   }
 }
 
+test('同盒位换轮复用机身，清除成片与草稿，重新从第一张曝光',()=>{
+  const {prepare,sample,contents,captures}=studio()
+  prepare('green')
+  const model=contents.models.green
+  const pose=(elapsed,serial=1)=>({
+    slot:'green',id:'camera',show:performances.camera.show+elapsed,age:untying+performances.camera.show+elapsed,
+    action:'shutter',elapsed,serial,close:0,operation:serial,state:{},
+  })
+  const expose=g=>{
+    sample(g,16/9,19)
+    sample(g,16/9,19)
+  }
+  for(const t of [performances.camera.finish,1.1,performances.camera.finish]){
+    prepare('green')
+    assert.equal(contents.models.green,model)
+    assert.equal(model.enabled('flip'),false)
+    const n=captures.length
+    expose(pose(.599))
+    assert.equal(captures.length,n)
+    expose(pose(t))
+    assert.equal(captures.length,n+1)
+    assert.equal(model.enabled('flip'),t===performances.camera.finish)
+    assert.equal(model.enabled('previous'),false)
+  }
+})
+
 test('桌面和窄屏的三只相机均从镜片透过盒口瞄准五张脸，重拍和恢复不重复曝光',()=>{
   for(const aspect of [16/9,390/844]){
     const {prepare,sample,cast,gifts,contents,captures}=studio()

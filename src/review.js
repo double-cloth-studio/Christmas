@@ -1,5 +1,5 @@
 import { actors, untying } from './story.js'
-import { playSeconds } from './beats.js'
+import { playSeconds, shutterBeat } from './beats.js'
 import { giftIds, makeRound, performances, slots } from './selection.js'
 import { clamp, uniforms, v } from './shared.js'
 import { settings } from './settings.js'
@@ -92,14 +92,16 @@ export function reviewer(app,paint,invalidate,prepare) {
         }
         g.serial=opts.serial??1
         g.operation=1
+        // 重访第一张合影的早期帧时，不能把上一次定帧显影的成片带回出片口。
+        if(g.action==='shutter'&&g.serial===1)app.contents.models[slot]?.reset?.()
       }
       if(opts.orbit)Object.assign(g.orbit,opts.orbit)
       if(opts.close!=null)g.close=clamp(opts.close)
       if(opts.closing!=null){story.close();story.tick(playSeconds('closing',opts.closing))}
     }
-    if(s.gift?.action==='shutter'&&s.gift.elapsed>.6&&!s.gift.close) {
+    if(s.gift?.action==='shutter'&&s.gift.elapsed>shutterBeat&&!s.gift.close) {
       const to=s.gift.elapsed
-      s.gift.elapsed=.6
+      s.gift.elapsed=shutterBeat
       paint(0,opts)
       s.gift.elapsed=to
     }

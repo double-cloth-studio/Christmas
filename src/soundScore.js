@@ -1,4 +1,4 @@
-import { closingBeat, delivery, homeBeat, lightUp, playSeconds, settled, untying, wishBeat } from './beats.js'
+import { closingBeat, delivery, homeBeat, lightUp, playSeconds, settled, shutterBeat, untying, wishBeat } from './beats.js'
 import { smooth } from './shared.js'
 import { goldBeat, parcelBeat } from './cast/blocking.js'
 import { rigging } from './cast/hoist.js'
@@ -208,7 +208,7 @@ function engine({pause=false,fast=false}) {
 }
 
 const actions={
-  shutter:[[.19,'latch',.51,.213],motor(.588,2.064,.55,.18,62),[.6,'shutter',1,.07],
+  shutter:[[.19,'latch',.51,.213],motor(.588,2.064,.55,.18,62),[shutterBeat,'shutter',1,.07],
     [.66,'paper',.28,.12],[1.034,'paper',.54,.12],[1.951,'latch',.48,.02],[2.225,'paper',.43,.07]],
   flip:[[.083,'paper',.65],[.518,'fold',.53]],
   previous:[[.079,'paper',.71,-.22],[.447,'paper',.53,.21]],

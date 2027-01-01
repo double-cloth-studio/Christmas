@@ -1,11 +1,14 @@
 import * as T from 'three'
 import { group, mesh, mix, shader, smooth, uniforms, v } from '../shared.js'
 import { settings } from '../settings.js'
+import { shutterBeat } from '../beats.js'
+import { performances } from '../selection.js'
 import { joinParts, ring } from '../craft.js'
 import { reflection, worldVertex } from '../materials.js'
 import { block, cylinder, finishMat, line } from './atelier.js'
 
 const imageSize=768, paperWidth=.533, paperHeight=.612
+const developed=performances.camera.finish
 
 // 玻璃朝 +Z，拍摄机朝 -Z。两者的光心和光轴重合，方形底片上下移轴纳入树顶。
 // 用本帧表演完的头部与脚点定视场，第二张跳起和落肩均不依赖上一张的骨骼位置。
@@ -361,6 +364,17 @@ export function makePrints(ctx,body,glass) {
   }
   const archive=[]
   let draft=null,draftId=-1,ever=-1
+  // 换轮只清相纸。显卡恢复沿用原轮次，释放显存时仍需保留照片像素和曝光编号。
+  function releaseImages(){
+    for(const image of archive)image.dispose()
+    draft?.dispose()
+  }
+  function reset(){
+    releaseImages()
+    archive.length=0
+    draft=null
+    draftId=ever=-1
+  }
   const targets=[
     {action:'flip',node:front.pick,surface:front.page,radius:.235,label:'翻转相片'},
     {action:'previous',node:rear.corner,surface:rear.page,radius:.065,label:'切换上一张相片'},
@@ -410,7 +424,7 @@ export function makePrints(ctx,body,glass) {
     const {action,elapsed:t,state,serial,close,show}=frame
     const shooting=action==='shutter'
     if(show<0)state.back=state.older=false
-    if(shooting&&t>=4.8&&draft&&draftId===serial){
+    if(shooting&&t>=developed&&draft&&draftId===serial){
       archive.unshift(draft)
       ever=draftId
       draft=null
@@ -435,7 +449,7 @@ export function makePrints(ctx,body,glass) {
       place(rear,archive[0],ready,{
         turn:older?0:turn,spread:older?1:storage,shift:.46*file+(older?aside:0),fan:file*(older?1:storage),
       })
-      if(t<.6){
+      if(t<shutterBeat){
         place(front,archive[1],ready*(1-smooth(.461,.591,t)),{
           turn:older?turn:0,spread:older?0:1-smooth(.306,.404,t),
           shift:-.274*smooth(0,.316,t)+(older?0:aside),
@@ -445,7 +459,7 @@ export function makePrints(ctx,body,glass) {
       }else{
         const travel=.111*smooth(.66,.908,t)+.889*smooth(1.034,1.889,t)
         place(front,draft,ready*travel,{
-          lift:smooth(1.866,2.225,t),curl:1-smooth(1.47,1.839,t),dev:smooth(2.08,4.8,t),
+          lift:smooth(1.866,2.225,t),curl:1-smooth(1.47,1.839,t),dev:smooth(2.08,developed,t),
           recoil:t>2.22?.047*Math.sin((t-2.22)*21)*Math.exp(-(t-2.22)*5):0,
         })
         carriage(smooth(1.706,1.906,t),smooth(1.273,1.697,t))
@@ -464,10 +478,9 @@ export function makePrints(ctx,body,glass) {
     }
   }
   function dispose(){
-    for(const image of archive)image.dispose()
-    draft?.dispose()
+    releaseImages()
     back?.dispose()
   }
-  return {targets,enabled,update,onAction,capture,dispose,get count(){return archive.length}}
+  return {targets,enabled,update,onAction,capture,reset,dispose,get count(){return archive.length}}
 }
 

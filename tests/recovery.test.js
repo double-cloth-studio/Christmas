@@ -77,6 +77,42 @@ test('调整视口、复位机位、释放和恢复绘制缓冲均保留本轮�
   }
 })
 
+test('相同配置换轮不重复编译，换种后只重建依赖种子的机构，换位时释放旧材质',async()=>{
+  const scene=new Scene(),mats=materials(),warmed=[]
+  const gifts=makeGifts(scene,mats,{contact(){}})
+  let finish
+  const pending=new Promise(resolve=>{finish=resolve})
+  const contents=makeContents(gifts,{scene,mats,warm:part=>{warmed.push(part);return pending}})
+  function prepare(seed,green='train'){
+    const fixed={green,ivory:'whale',red:'cleats'}
+    const {round}=makeStory({seed,fixed}).s
+    contents.prepare(round)
+    contents.warm()
+    return {...contents.models}
+  }
+  const a=prepare(0)
+  const train=gifts.boxes.green.root
+  let material,released=false
+  train.traverse(o=>{if(o.material&&!Object.values(mats).includes(o.material))material=o.material})
+  material.addEventListener('dispose',()=>{released=true})
+  warmed.length=0
+  const b=prepare(0)
+  for(const slot of slots)assert.equal(b[slot],a[slot])
+  assert.equal(warmed.length,0)
+  const c=prepare(1)
+  assert.equal(c.green,a.green)
+  assert.notEqual(c.ivory,a.ivory)
+  assert.notEqual(c.red,a.red)
+  assert.ok(warmed.includes(gifts.boxes.ivory.root)&&warmed.includes(gifts.boxes.red.root))
+  assert.ok(!warmed.includes(train))
+  const d=prepare(1,'letter')
+  assert.notEqual(c.green,d.green)
+  assert.equal(released,false)
+  finish()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(released,true)
+})
+
 test('开盒与行驶中拒绝换盒，仍可主动提前退出且不计完成',()=>{
   const story=makeStory({seed:0,fixed:{green:'train'}})
   const {s}=story

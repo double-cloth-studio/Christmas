@@ -356,7 +356,7 @@ const printShots=[
   [.64,-.065,.32,.128,2.149,-.187,.403,30],
   [1.643,.036,.248,.346,2.465,-.183,.501,31],
   [2.572,.059,.413,.287,2.536,-.11,.307,31],
-  [4.8,.093,.424,.295,2.139,-.034,.178,29],
+  [performances.camera.finish,.093,.424,.295,2.139,-.034,.178,29],
 ]
 
 export function makeCameraGift(ctx) {
@@ -478,7 +478,7 @@ export function makeCameraGift(ctx) {
         key[4]+=.19
       }
     }
-    const e=action==='shutter'?elapsed:prints.count?4.8:0
+    const e=action==='shutter'?elapsed:prints.count?performances.camera.finish:0
     const file=retake?pulse(e,0,.648,2.292,3.374):0
     const out=shot(e,printing)
     out.focus-=.529*reading
@@ -488,7 +488,7 @@ export function makeCameraGift(ctx) {
   }
   return {
     primary:'shutter',targets:[...shutter.targets,...prints.targets],update,view,
-    onAction:prints.onAction,enabled:prints.enabled,capture:prints.capture,dispose:prints.dispose,
+    onAction:prints.onAction,enabled:prints.enabled,capture:prints.capture,reset:prints.reset,dispose:prints.dispose,
   }
 }
 
